@@ -1,0 +1,86 @@
+{
+  "name": "Zancode PDF to Text → page chunks",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "cb3c267d-e80f-525a-bfae-059cdcc56c4a",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zancode~pdf-to-text/run-sync-get-dataset-items?timeout=280",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"urls\": [\n    \"https://arxiv.org/pdf/1706.03762\"\n  ],\n  \"pages\": \"1-3\",\n  \"includePageTexts\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "23ad0ee5-c019-5871-b9af-c7d867947676",
+      "name": "Run Zancode Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_N8N_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per PDF page, ready for an embeddings / vector-store node.\n// Rows with status error or no-text are passed through as a single item with the error code.\nconst out = [];\nfor (const { json: row } of $input.all()) {\n  if (row.status !== 'ok' && row.status !== 'partial') {\n    out.push({ json: { source: row.url, status: row.status, error: row.error ?? null } });\n    continue;\n  }\n  for (const p of row.pages ?? []) {\n    if (!p.text?.trim()) continue; // partial PDFs include selected pages without text\n    out.push({ json: { source: row.url, status: row.status, page: p.page, chars: p.chars, text: p.text } });\n  }\n}\nreturn out;"
+      },
+      "id": "13701f51-545c-5379-9257-7727f0dd4840",
+      "name": "Split into page chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Zancode Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Zancode Actor": {
+      "main": [
+        [
+          {
+            "node": "Split into page chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,9 @@
+{
+  "name": "zancode-apify-examples",
+  "private": true,
+  "type": "module",
+  "description": "JavaScript examples for Zancode Apify Actors: PDF to text, image OCR, audio transcription.",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "dependencies": { "apify-client": "^2.9.0" }
+}

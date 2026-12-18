@@ -1,0 +1,63 @@
+"""Transcribe direct media URLs with optional timestamped segments."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+from apify_client import ApifyClient
+
+
+
+def run_field(run, key, attr):
+    """Read a run field from apify-client 1.x (dict) or 2.x+ (model)."""
+    return run[key] if isinstance(run, dict) else getattr(run, attr)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("urls", nargs="+", help="Direct audio or video file URLs (up to 20)")
+    parser.add_argument("--model", choices=("fast", "accurate"), default="fast")
+    parser.add_argument("--language", default="auto", help="Whisper language code or auto")
+    parser.add_argument("--timestamps", action="store_true", help="Also save segments as JSON")
+    parser.add_argument("--output-dir", type=Path, default=Path("transcripts"))
+    args = parser.parse_args()
+    if len(args.urls) > 20:
+        parser.error("Provide at most 20 media URLs.")
+    token = os.environ.get("APIFY_TOKEN")
+    if not token:
+        parser.error("Set APIFY_TOKEN in your environment.")
+    if args.output_dir.exists():
+        parser.error("--output-dir already exists. Choose a new directory for this run.")
+
+    client = ApifyClient(token)
+    actor_input = {
+        "urls": args.urls,
+        "model": args.model,
+        "language": args.language,
+        "includeTimestamps": args.timestamps,
+    }
+    run = client.actor("zancode/audio-to-text").call(run_input=actor_input, timeout_secs=3600)
+    status = run_field(run, "status", "status") if run else "no run"
+    if str(status).split(".")[-1].upper() != "SUCCEEDED":
+        raise SystemExit(f"Apify run did not succeed ({status}).")
+
+    dataset = client.dataset(run_field(run, "defaultDatasetId", "default_dataset_id"))
+    args.output_dir.mkdir(parents=True)
+    for row in dataset.iterate_items():
+        if row["status"] != "ok":
+            code = row.get("error") or row["status"]
+            minutes = row.get("billedMinutes", 0)
+            print(f"Skipped input {row['index']}: {code} (billed minutes: {minutes})", file=sys.stderr)
+            continue
+        stem = f"transcript-{row['index']:02d}"
+        (args.output_dir / f"{stem}.txt").write_text(row["text"], encoding="utf-8")
+        if args.timestamps:
+            segments = json.dumps(row["segments"], ensure_ascii=False, indent=2)
+            (args.output_dir / f"{stem}.segments.json").write_text(
+                segments + "\n", encoding="utf-8"
+            )
+
+
+if __name__ == "__main__":
+    main()

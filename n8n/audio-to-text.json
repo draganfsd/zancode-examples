@@ -1,0 +1,86 @@
+{
+  "name": "Zancode Audio to Text → timestamped segments",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "554faef1-cfe8-584e-8fb8-08b4adc8f2ca",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zancode~audio-to-text/run-sync-get-dataset-items?timeout=280",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"urls\": [\n    \"https://upload.wikimedia.org/wikipedia/commons/a/a1/Gettysburg_by_Britton.ogg\"\n  ],\n  \"model\": \"fast\",\n  \"language\": \"auto\",\n  \"includeTimestamps\": true\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "9f1e0050-f7b5-5212-85ce-d733339cab82",
+      "name": "Run Zancode Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_N8N_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per timestamped segment (falls back to the full transcript).\nconst out = [];\nfor (const { json: row } of $input.all()) {\n  const base = { source: row.url, status: row.status, language: row.language, billedMinutes: row.billedMinutes };\n  if (row.segments?.length) {\n    for (const s of row.segments) out.push({ json: { ...base, start: s.startSeconds, end: s.endSeconds, text: s.text } });\n  } else {\n    out.push({ json: { ...base, text: row.text ?? '', error: row.error ?? null } });\n  }\n}\nreturn out;"
+      },
+      "id": "3360e50c-6244-5297-9080-aebef04c6efa",
+      "name": "Split into segments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Zancode Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Zancode Actor": {
+      "main": [
+        [
+          {
+            "node": "Split into segments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

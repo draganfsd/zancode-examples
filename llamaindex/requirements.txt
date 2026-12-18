@@ -1,0 +1,2 @@
+llama-index-core>=0.14
+llama-index-readers-apify>=0.7

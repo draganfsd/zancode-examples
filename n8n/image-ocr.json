@@ -1,0 +1,86 @@
+{
+  "name": "Zancode Image OCR → reviewed text",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ab41a153-9708-5cb8-8bde-3c15d18890a2",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/zancode~image-to-text-ocr/run-sync-get-dataset-items?timeout=280",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"urls\": [\n    \"https://raw.githubusercontent.com/naptha/tesseract.js/master/tests/assets/images/testocr.png\"\n  ],\n  \"languages\": \"eng\"\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "f8408f82-232b-51b1-a1b3-564127973b58",
+      "name": "Run Zancode Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_N8N_CREDENTIAL_ID",
+          "name": "Apify API token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep confident text, flag the rest for review.\nreturn $input.all().map(({ json: row }) => ({\n  json: {\n    source: row.url,\n    status: row.status,\n    confidence: row.meanConfidence,\n    error: row.error ?? null, // e.g. spending-limit, http-error\n    needsReview: row.status !== 'ok',\n    text: (row.text ?? '').trim(),\n    lines: (row.text ?? '').split('\\n').map((l) => l.trim()).filter(Boolean).length,\n  },\n}));"
+      },
+      "id": "e6a60c67-a7c2-541a-8572-c006fcca8651",
+      "name": "Flag low confidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Zancode Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Zancode Actor": {
+      "main": [
+        [
+          {
+            "node": "Flag low confidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

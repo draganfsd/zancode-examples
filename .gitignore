@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+.venv/
+*.jsonl
+*.csv
+transcripts/
+.env
+.env.*
+.vscode/
+.cursor/
+# local credentials and client configs
+credentials*.json
+*.credentials.json
+.mcp.json
+*.local.json
