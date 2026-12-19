@@ -13,3 +13,9 @@ credentials*.json
 *.credentials.json
 .mcp.json
 *.local.json
+# example outputs
+*.txt
+!requirements.txt
+*.segments.json
+nasa/
+chunks*/
