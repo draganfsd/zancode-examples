@@ -9,6 +9,16 @@ from apify_client import ApifyClient
 
 
 
+
+def call_actor(client, actor_id, run_input, timeout_secs):
+    """Start a run and wait for it; works with apify-client 1.x/2.x (timeout_secs) and 3.x (run_timeout)."""
+    import inspect
+    from datetime import timedelta
+    actor = client.actor(actor_id)
+    if "run_timeout" in inspect.signature(actor.call).parameters:
+        return actor.call(run_input=run_input, run_timeout=timedelta(seconds=timeout_secs))
+    return actor.call(run_input=run_input, timeout_secs=timeout_secs)
+
 def run_field(run, key, attr):
     """Read a run field from apify-client 1.x (dict) or 2.x+ (model)."""
     return run[key] if isinstance(run, dict) else getattr(run, attr)
@@ -36,7 +46,7 @@ def main():
 
     client = ApifyClient(token)
     actor_input = {"urls": args.urls, "languages": args.languages}
-    run = client.actor("zancode/image-to-text-ocr").call(run_input=actor_input, timeout_secs=600)
+    run = call_actor(client, "zancode/image-to-text-ocr", actor_input, 600)
     status = run_field(run, "status", "status") if run else "no run"
     if str(status).split(".")[-1].upper() != "SUCCEEDED":
         raise SystemExit(f"Apify run did not succeed ({status}).")

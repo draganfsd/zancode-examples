@@ -15,6 +15,14 @@ from langchain_apify import ApifyWrapper
 from langchain_core.documents import Document
 
 
+
+def make_wrapper(token):
+    """langchain-apify >= 1.0 takes apify_token; 0.1.x takes apify_api_token."""
+    import inspect
+    if "apify_token" in inspect.signature(ApifyWrapper.__init__).parameters:
+        return ApifyWrapper(apify_token=token)
+    return ApifyWrapper(apify_api_token=token)
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("urls", nargs="+", help="Direct audio/video file URLs (up to 20)")
@@ -25,10 +33,10 @@ def main():
     if not token:
         p.error("Set APIFY_TOKEN in your environment.")
 
-    # langchain-apify 0.1.4 does not pass apify_api_token on to ApifyDatasetLoader,
-    # so it must also be set as APIFY_API_TOKEN (tested 2026-12-18).
+    # langchain-apify 0.1.x does not pass the token on to ApifyDatasetLoader (fixed in 1.0),
+    # so it is also set as APIFY_API_TOKEN for older versions.
     os.environ["APIFY_API_TOKEN"] = token  # same account for the run and the dataset read
-    loader = ApifyWrapper(apify_api_token=token).call_actor(
+    loader = make_wrapper(token).call_actor(
         actor_id="zancode/audio-to-text",
         run_input={"urls": a.urls, "model": a.model, "language": a.language, "includeTimestamps": True},
         # Keep the whole row in metadata; segments are expanded below.

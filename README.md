@@ -24,7 +24,7 @@ Every example here was run against the live Actors on 2026-12-18; see [Tested](#
 
 | Folder | Stack | Examples |
 |---|---|---|
-| [`python/`](python) | `apify-client` (1.x and 3.x) | PDF → RAG chunks (JSONL), bulk OCR → CSV, audio → `.txt` + segments |
+| [`python/`](python) | `apify-client` 1.x and 3.x | PDF → RAG chunks (JSONL), bulk OCR → CSV, audio → `.txt` + segments |
 | [`javascript/`](javascript) | Node 18+, `apify-client` | async run, wait, paginated dataset read, spending cap |
 | [`n8n/`](n8n) | n8n HTTP Request + Code nodes | PDF → page chunks, OCR → reviewed text, audio → timestamped segments |
 | [`langchain/`](langchain) | `langchain-apify`, BM25 (no LLM key needed) | PDF + OCR → Documents → retriever with page citations; audio → segment Documents |
@@ -99,11 +99,11 @@ Apify's official integrations for [Make](https://docs.apify.com/platform/integra
 
 | Example | Result (2026-12-18) |
 |---|---|
-| `python/*` on Python 3.14 with apify-client 1.12.2 and 3.6.1 | PASS: PDF ok + http-error row skipped, OCR confidence 94, audio 2 billed minutes with 22 segments |
+| `python/*` on Python 3.14 with apify-client 1.12.2 and 3.6.1 (re-run 2026-12-19 from a fresh `pip install -r requirements.txt`) | PASS: PDF ok + http-error row skipped, OCR confidence 94, audio 2 billed minutes with 22 segments |
 | `python/transcribe.py --feed <Apple Podcasts link> --episodes 1` (2026-12-19) | PASS: newest NASA Daily episode transcribed, episode title and date printed |
 | `javascript/*` with apify-client 2.26.2, Node 22 | PASS, including missing-token and invalid-token errors |
 | `n8n/*.json` imported and executed in n8n 3.6.8 (Docker) | PASS: 3 page chunks, 1 OCR row, 22 audio segments |
-| `langchain/*` with langchain-apify 0.1.4, langchain-community 0.3.31 | PASS |
+| `langchain/*` with langchain-apify 0.1.4 and 1.0.0 (2026-12-19) | PASS (langchain-community prints a sunset deprecation warning for BM25Retriever) |
 | `llamaindex/pdf_reader.py` with llama-index-readers-apify 0.7.0 | PASS |
 | `mcp/check_apify_mcp.py` against mcp.apify.com (mcp SDK 2.3.0) | PASS: 3 Zancode tools listed, PDF tool call succeeded |
 

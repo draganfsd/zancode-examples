@@ -20,6 +20,24 @@ from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
 
 
+
+
+def make_wrapper(token):
+    """langchain-apify >= 1.0 takes apify_token; 0.1.x takes apify_api_token."""
+    import inspect
+    if "apify_token" in inspect.signature(ApifyWrapper.__init__).parameters:
+        return ApifyWrapper(apify_token=token)
+    return ApifyWrapper(apify_api_token=token)
+
+def call_actor(client, actor_id, run_input, timeout_secs):
+    """Start a run and wait for it; works with apify-client 1.x/2.x (timeout_secs) and 3.x (run_timeout)."""
+    import inspect
+    from datetime import timedelta
+    actor = client.actor(actor_id)
+    if "run_timeout" in inspect.signature(actor.call).parameters:
+        return actor.call(run_input=run_input, run_timeout=timedelta(seconds=timeout_secs))
+    return actor.call(run_input=run_input, timeout_secs=timeout_secs)
+
 def run_field(run, key, attr):
     return run[key] if isinstance(run, dict) else getattr(run, attr)
 
@@ -29,7 +47,7 @@ def pdf_page_documents(client, urls, pages=None):
     run_input = {"urls": urls, "includePageTexts": True}
     if pages:
         run_input["pages"] = pages
-    run = client.actor("zancode/pdf-to-text").call(run_input=run_input, timeout_secs=600)
+    run = call_actor(client, "zancode/pdf-to-text", run_input, 600)
     status = str(run_field(run, "status", "status")).split(".")[-1].upper()
     if status != "SUCCEEDED":
         raise SystemExit(f"PDF run finished with status {status}")
@@ -48,10 +66,10 @@ def pdf_page_documents(client, urls, pages=None):
 
 def image_documents(token, urls, languages="eng"):
     """One Document per image via the official ApifyWrapper; low-confidence rows keep their status."""
-    # langchain-apify 0.1.4 does not pass apify_api_token on to ApifyDatasetLoader,
-    # so it must also be set as APIFY_API_TOKEN (tested 2026-12-18).
+    # langchain-apify 0.1.x does not pass the token on to ApifyDatasetLoader (fixed in 1.0),
+    # so it is also set as APIFY_API_TOKEN for older versions.
     os.environ["APIFY_API_TOKEN"] = token  # same account for the run and the dataset read
-    wrapper = ApifyWrapper(apify_api_token=token)
+    wrapper = make_wrapper(token)
     loader = wrapper.call_actor(
         actor_id="zancode/image-to-text-ocr",
         run_input={"urls": urls, "languages": languages},
