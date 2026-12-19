@@ -16,7 +16,11 @@ def run_field(run, key, attr):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("urls", nargs="+", help="Direct audio or video file URLs (up to 20)")
+    parser.add_argument("urls", nargs="*", help="Direct audio or video file URLs (up to 20)")
+    parser.add_argument("--feed", action="append", default=[],
+                        help="Podcast RSS feed URL or Apple Podcasts show link (repeatable, up to 5)")
+    parser.add_argument("--episodes", type=int, default=3, help="Newest episodes per feed (default 3)")
+    parser.add_argument("--title-contains", help="Only episodes whose title contains this text")
     parser.add_argument("--model", choices=("fast", "accurate"), default="fast")
     parser.add_argument("--language", default="auto", help="Whisper language code or auto")
     parser.add_argument("--timestamps", action="store_true", help="Also save segments as JSON")
@@ -24,6 +28,14 @@ def main():
     args = parser.parse_args()
     if len(args.urls) > 20:
         parser.error("Provide at most 20 media URLs.")
+    if not args.urls and not args.feed:
+        parser.error("Give at least one media URL or --feed.")
+    if len(args.feed) > 5:
+        parser.error("Provide at most 5 --feed values.")
+    if not 1 <= args.episodes <= 20:
+        parser.error("--episodes must be between 1 and 20.")
+    if args.title_contains is not None and len(args.title_contains) > 100:
+        parser.error("--title-contains must be at most 100 characters.")
     token = os.environ.get("APIFY_TOKEN")
     if not token:
         parser.error("Set APIFY_TOKEN in your environment.")
@@ -37,6 +49,10 @@ def main():
         "language": args.language,
         "includeTimestamps": args.timestamps,
     }
+    if args.feed:
+        actor_input.update({"podcastFeeds": args.feed, "episodesPerFeed": args.episodes})
+        if args.title_contains:
+            actor_input["episodeTitleContains"] = args.title_contains
     run = client.actor("zancode/audio-to-text").call(run_input=actor_input, timeout_secs=3600)
     status = run_field(run, "status", "status") if run else "no run"
     if str(status).split(".")[-1].upper() != "SUCCEEDED":
@@ -52,6 +68,9 @@ def main():
             continue
         stem = f"transcript-{row['index']:02d}"
         (args.output_dir / f"{stem}.txt").write_text(row["text"], encoding="utf-8")
+        episode = row.get("episode")
+        if episode:
+            print(f"#{row['index']} {episode.get('podcast')}: {episode.get('title')} ({episode.get('publishedAt')})")
         if args.timestamps:
             segments = json.dumps(row["segments"], ensure_ascii=False, indent=2)
             (args.output_dir / f"{stem}.segments.json").write_text(

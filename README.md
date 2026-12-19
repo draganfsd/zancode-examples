@@ -41,6 +41,17 @@ cd javascript && npm install
 node audio-to-text.mjs https://upload.wikimedia.org/wikipedia/commons/a/a1/Gettysburg_by_Britton.ogg --timestamps
 ```
 
+### Podcasts
+
+The audio Actor also reads podcast feeds. Pass an RSS URL or an Apple Podcasts show link and it transcribes the newest episodes:
+
+```sh
+cd python
+python transcribe.py --feed https://podcasts.apple.com/us/podcast/nasa-daily/id1757497042 --episodes 1 --output-dir nasa
+```
+
+`--feed` is repeatable (up to 5 feeds), `--episodes` sets how many of the newest episodes per feed, and `--title-contains` filters by title. Reading the feed is free; only transcribed minutes are billed. Each episode row includes `episode` (podcast, title, publish date, GUID). Transcribe only shows you have the right to use.
+
 ## Output you get
 
 Each input URL normally becomes one dataset row with a clear `status`:
@@ -89,6 +100,7 @@ Apify's official integrations for [Make](https://docs.apify.com/platform/integra
 | Example | Result (2026-12-18) |
 |---|---|
 | `python/*` on Python 3.14 with apify-client 1.12.2 and 3.6.1 | PASS: PDF ok + http-error row skipped, OCR confidence 94, audio 2 billed minutes with 22 segments |
+| `python/transcribe.py --feed <Apple Podcasts link> --episodes 1` (2026-12-19) | PASS: newest NASA Daily episode transcribed, episode title and date printed |
 | `javascript/*` with apify-client 2.26.2, Node 22 | PASS, including missing-token and invalid-token errors |
 | `n8n/*.json` imported and executed in n8n 3.6.8 (Docker) | PASS: 3 page chunks, 1 OCR row, 22 audio segments |
 | `langchain/*` with langchain-apify 0.1.4, langchain-community 0.3.31 | PASS |
